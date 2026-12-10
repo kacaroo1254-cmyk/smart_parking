@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.pyc
+
+# Virtual Environment
+venv/
+.venv/
+
+# IDE
+.idea/
+.vscode/
+
+# AI Models
+*.pt
+
+# Video
+videos/
+captures/
+
+# Environment
+.env
+
+# OS
+.DS_Store
+Thumbs.db
