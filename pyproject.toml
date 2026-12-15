@@ -1,3 +1,6 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
 
 [project]
 name = "smart-parking"
@@ -14,7 +17,12 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "pytest",
+    "pytest-cov",
 ]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["vision", "vision.*", "config", "config.*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
