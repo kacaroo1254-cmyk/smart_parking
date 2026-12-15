@@ -1,28 +1,37 @@
+
 import cv2
-from vision.camera import Camera
+
+from config.paths import VIDEO_PATH
+from vision.sources.camera import Camera, FrameKind
 
 
 def main():
-    camera = Camera("videos/parking.mp4")
+    camera = Camera(VIDEO_PATH)
 
     try:
-        if not camera.open():
-            print("영상 연결 실패")
-            return
+        camera.open()
 
-        while camera.is_opened():
-            ret, frame = camera.read()
+        while True:
+            result = camera.read()
 
-            if not ret:
+            if result.kind == FrameKind.EOF:
+                print("영상 재생 종료")
                 break
 
-            cv2.imshow("Smart Parking", frame)
+            if result.kind == FrameKind.ERROR:
+                print("영상 읽기 오류")
+                break
+
+            cv2.imshow("Smart Parking", result.frame)
 
             if cv2.waitKey(30) & 0xFF == ord("q"):
                 break
 
+    except (RuntimeError, cv2.error) as e:
+        print(f"영상 처리 오류: {e}")
+
     finally:
-        camera.release()
+        camera.close()
         cv2.destroyAllWindows()
 
 
