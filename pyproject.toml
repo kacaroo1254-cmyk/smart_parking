@@ -27,3 +27,6 @@ include = ["vision", "vision.*", "config", "config.*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+markers = [
+    "integration: 실제 영상 및 모델을 사용하는 통합 테스트"
+]
