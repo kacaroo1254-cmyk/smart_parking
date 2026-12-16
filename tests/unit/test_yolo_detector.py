@@ -170,7 +170,7 @@ def test_invalid_confidence_value(
     mock_yolo.assert_not_called()
 
 
-@pytest.mark.parametrize("confidence", [0.0, 1.0])
+@pytest.mark.parametrize("confidence", [1e-6, 1.0])
 def test_confidence_boundary(
     model_path, mock_yolo, mock_model, frame, confidence
 ):

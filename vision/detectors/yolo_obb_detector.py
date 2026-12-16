@@ -17,74 +17,143 @@ class YoloOBBDetector(BaseDetector):
     })
 
     def __init__(
-        self,
-        model_path: str | Path,
-        confidence: float = 0.25,
-        device: str | None = None
+            self,
+            model_path: str | Path,
+            confidence: float = 0.25,
+            device: str | None = None
     ) -> None:
 
-        if type(confidence) not in (int, float):
-            raise TypeError("confidence는 숫자여야 합니다.")
+        # 신뢰도 검증
+        self._validate_confidence(confidence)
 
-        if not 0.0 < confidence <= 1.0:
-            raise ValueError(
-                "confidence는 0.0 초과 1.0 이하여야 합니다."
+        # 설정값 저장
+        self._model_path = Path(model_path)
+        self._confidence = float(confidence)
+        self._device = device
+
+        # 모델 파일 검증
+        if not self._model_path.is_file():
+            raise FileNotFoundError(
+                f"모델 파일을 찾을 수 없습니다: {self._model_path}"
             )
 
-        self._model = YOLO(str(model_path))
+        # YOLO 모델 로딩
+        try:
+            self._model = YOLO(str(self._model_path))
 
+        except Exception as e:
+            raise RuntimeError(
+                f"YOLO 모델을 로딩할 수 없습니다: {self._model_path}"
+            ) from e
+
+        # 모델 종류 검증
         if self._model.task != "obb":
             raise ValueError("OBB 모델이 아닙니다.")
-
-        self._confidence = confidence
-        self._device = device
 
     def detect(self, frame: np.ndarray) -> list[Detection]:
         """프레임에서 차량을 탐지하고 탐지 결과를 반환한다."""
 
-        if not isinstance(frame, np.ndarray):
-            raise TypeError("frame은 numpy 배열이어야 합니다.")
+        # ==========================================
+        # 입력 프레임 검증
+        # ==========================================
 
-        if frame.size == 0:
-            raise ValueError("frame은 비어 있을 수 없습니다.")
+        self._validate_frame(frame)
 
-        results = self._model.predict(
-            source=frame,
-            conf=self._confidence,
-            device=self._device,
-            verbose=False
-        )
+        # ==========================================
+        # 모델 추론
+        # ==========================================
+
+        try:
+            results = self._model.predict(
+                source=frame,
+                conf=self._confidence,
+                device=self._device,
+                verbose=False
+            )
+
+        except Exception as e:
+            raise RuntimeError(
+                "YOLO OBB 객체 탐지에 실패했습니다."
+            ) from e
+
+        # ==========================================
+        # 탐지 결과 검증
+        # ==========================================
+
+        if len(results) != 1:
+            raise RuntimeError(
+                "예상하지 못한 탐지 결과입니다."
+            )
+
+        result = results[0]
+
+        if result.obb is None:
+            raise RuntimeError(
+                "OBB 탐지 결과를 가져올 수 없습니다."
+            )
+
+        # ==========================================
+        # 탐지 데이터 추출
+        # ==========================================
+
+        coordinates = result.obb.xyxy.cpu().tolist()
+
+        polygons = result.obb.xyxyxyxy.cpu().tolist()
+
+        confidences = result.obb.conf.cpu().tolist()
+
+        class_ids = result.obb.cls.cpu().tolist()
+
+        # ==========================================
+        # 데이터 개수 검증
+        # ==========================================
+
+        if not (
+                len(coordinates)
+                == len(polygons)
+                == len(confidences)
+                == len(class_ids)
+        ):
+            raise RuntimeError(
+                "OBB 탐지 데이터의 개수가 일치하지 않습니다."
+            )
 
         detections: list[Detection] = []
 
-        for result in results:
-            if result.obb is None:
-                continue
+        # ==========================================
+        # Detection 객체 변환
+        # ==========================================
 
-            coordinates = result.obb.xyxy.cpu().tolist()
-            confidences = result.obb.conf.cpu().tolist()
-            class_ids = result.obb.cls.cpu().tolist()
-
-            for xyxy, confidence, class_id in zip(
+        for xyxy, points, confidence, class_id in zip(
                 coordinates,
+                polygons,
                 confidences,
                 class_ids
-            ):
-                class_id = int(class_id)
-                class_name = result.names[class_id]
+        ):
 
-                if class_name not in self.VEHICLE_CLASSES:
-                    continue
+            class_id = int(class_id)
 
-                x1, y1, x2, y2 = map(float, xyxy)
+            class_name = result.names[class_id]
 
-                detection = Detection(
-                    class_id=class_id,
-                    class_name=class_name,
-                    confidence=float(confidence),
-                    bbox=(x1, y1, x2, y2)
-                )
+            if class_name not in self.VEHICLE_CLASSES:
+                continue
 
-                detections.append(detection)
+            x1, y1, x2, y2 = map(float, xyxy)
+
+            polygon = tuple(
+                (float(x), float(y))
+                for x, y in points
+            )
+
+            detection = Detection(
+                class_id=class_id,
+                class_name=class_name,
+                confidence=float(confidence),
+                bbox=(x1, y1, x2, y2),
+                polygon=polygon
+            )
+
+            detections.append(detection)
 
         return detections
+

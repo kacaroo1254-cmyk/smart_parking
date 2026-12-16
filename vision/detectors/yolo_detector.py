@@ -25,13 +25,7 @@ class YoloDetector(BaseDetector):
     ) -> None:
 
         # 신뢰도 검증
-        if type(confidence) not in (int, float):
-            raise TypeError("confidence는 숫자여야 합니다.")
-
-        if not 0.0 <= confidence <= 1.0:
-            raise ValueError(
-                "confidence는 0.0 이상 1.0 이하이어야 합니다."
-            )
+        self._validate_confidence(confidence)
 
         # 탐지 대상 검증
         if not isinstance(vehicle_classes, tuple):
@@ -87,21 +81,6 @@ class YoloDetector(BaseDetector):
             if class_name in self._vehicle_classes
         ]
 
-    @staticmethod
-    def _validate_frame(frame: np.ndarray) -> None:
-        """입력 영상 프레임의 유효성을 검증한다."""
-
-        if not isinstance(frame, np.ndarray):
-            raise TypeError("frame은 NumPy 배열이어야 합니다.")
-
-        if frame.size == 0:
-            raise ValueError("frame이 비어 있습니다.")
-
-        if frame.ndim != 3 or frame.shape[2] != 3:
-            raise ValueError("frame은 3채널 컬러 영상이어야 합니다.")
-
-        if frame.dtype != np.uint8:
-            raise TypeError("frame의 자료형은 uint8이어야 합니다.")
 
     def detect(self, frame: np.ndarray) -> list[Detection]:
         """영상 프레임에서 차량을 탐지하고 결과를 반환한다."""

@@ -1,6 +1,6 @@
 
 from pathlib import Path
-from math import isfinite
+from math import isfinite, isclose
 
 import pytest
 
@@ -57,18 +57,27 @@ def camera():
         assert not camera.is_opened()
 
 
+
 def validate_detections(detections):
-    """탐지 결과의 공통 유효성을 검증한다."""
+    """탐지 결과 및 OBB 회전 좌표의 유효성을 검증한다."""
 
     assert isinstance(detections, list)
 
     for detection in detections:
+
+        # ==========================================
+        # 탐지 결과 기본 검증
+        # ==========================================
 
         assert isinstance(detection, Detection)
 
         assert detection.class_name in VEHICLE_CLASSES
 
         assert CONFIDENCE <= detection.confidence <= 1.0
+
+        # ==========================================
+        # BBox 검증
+        # ==========================================
 
         x1, y1, x2, y2 = detection.bbox
 
@@ -88,6 +97,39 @@ def validate_detections(detections):
 
         assert x1 < cx < x2
         assert y1 < cy < y2
+
+        # ==========================================
+        # OBB Polygon 검증 (신규 추가)
+        # ==========================================
+
+        assert detection.polygon is not None
+        assert detection.is_oriented is True
+
+        assert len(detection.polygon) == 4
+
+        assert all(
+            isfinite(value)
+            for point in detection.polygon
+            for value in point
+        )
+
+        # ==========================================
+        # Polygon 면적 검증 (신규 추가)
+        # ==========================================
+
+        assert detection.polygon_area is not None
+        assert detection.polygon_area > 0
+
+        assert (
+            detection.polygon_area <= detection.area
+            or isclose(
+                detection.polygon_area,
+                detection.area,
+                rel_tol=1e-6,
+                abs_tol=1e-4
+            )
+        )
+
 
 
 def test_single_frame_detection(camera, detector):
