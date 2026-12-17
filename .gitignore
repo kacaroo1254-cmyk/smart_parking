@@ -59,3 +59,7 @@ coverage.xml
 build/
 dist/
 *.egg-info/
+
+# OBB 성능 비교 실험 결과물
+data/comparisons/
+comparison_test.png

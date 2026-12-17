@@ -20,16 +20,30 @@ class YoloOBBDetector(BaseDetector):
             self,
             model_path: str | Path,
             confidence: float = 0.25,
-            device: str | None = None
+            device: str | None = None,
+            imgsz: int | None = None
     ) -> None:
 
-        # 신뢰도 검증
+        # ==========================================
+        # 탐지 설정값 유효성 검증
+        # ==========================================
+
+        # 신뢰도 임계값이 유효한 범위인지 확인한다.
         self._validate_confidence(confidence)
 
-        # 설정값 저장
+        # 추론 해상도가 유효한 설정값인지 확인한다.
+        self._validate_imgsz(imgsz)
+
+        # ==========================================
+        # 탐지 설정값 저장
+        # ==========================================
+
         self._model_path = Path(model_path)
         self._confidence = float(confidence)
         self._device = device
+
+        # None이면 모델의 기존 추론 해상도 설정을 유지한다.
+        self._imgsz = imgsz
 
         # 모델 파일 검증
         if not self._model_path.is_file():
@@ -64,11 +78,27 @@ class YoloOBBDetector(BaseDetector):
         # ==========================================
 
         try:
+
+            # ==========================================
+            # 모델 추론 옵션 구성
+            # ==========================================
+
+            # 모든 추론에서 사용하는 기본 설정값을 구성한다.
+            predict_options = {
+                "source": frame,
+                "conf": self._confidence,
+                "device": self._device,
+                "verbose": False
+            }
+
+            # 사용자가 추론 해상도를 지정한 경우에만
+            # 모델의 기본 해상도 설정을 변경한다.
+            if self._imgsz is not None:
+                predict_options["imgsz"] = self._imgsz
+
+            # 구성된 설정값을 전달하여 모델 추론을 수행한다.
             results = self._model.predict(
-                source=frame,
-                conf=self._confidence,
-                device=self._device,
-                verbose=False
+                **predict_options
             )
 
         except Exception as e:
@@ -157,3 +187,32 @@ class YoloOBBDetector(BaseDetector):
 
         return detections
 
+    @staticmethod
+    def _validate_imgsz(imgsz: int | None) -> None:
+        """
+        모델 추론 해상도 설정값의 유효성을 검증한다.
+
+        Args:
+            imgsz: 모델 추론에 사용할 목표 이미지 크기.
+                   None이면 기존 모델 설정을 유지한다.
+
+        Raises:
+            TypeError: 정수가 아닌 값이 전달된 경우.
+            ValueError: 0 이하의 값이 전달된 경우.
+        """
+
+        # None은 기존 모델 설정을 사용한다는 의미이므로 허용한다.
+        if imgsz is None:
+            return
+
+        # bool을 포함하여 정수가 아닌 설정값을 거부한다.
+        if type(imgsz) is not int:
+            raise TypeError(
+                "imgsz는 정수 또는 None이어야 합니다."
+            )
+
+        # 유효하지 않은 이미지 크기를 방지한다.
+        if imgsz <= 0:
+            raise ValueError(
+                "imgsz는 0보다 커야 합니다."
+            )

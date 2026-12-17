@@ -483,3 +483,119 @@ def test_detect_polygon(detector, mock_model, frame):
 
     assert detection.is_oriented is True
     assert detection.polygon_area == pytest.approx(12100.0)
+
+
+# ==========================================
+# 추론 해상도 설정 검증
+# ==========================================
+
+@pytest.mark.parametrize(
+    "imgsz",
+    [None, 640, 960, 1024, 1280, 1600]
+)
+def test_valid_imgsz(mock_model, model_path, imgsz):
+    """유효한 추론 해상도 설정값을 허용하는지 검증한다."""
+
+    # 지정된 해상도를 사용하여 탐지기를 생성한다.
+    detector = YoloOBBDetector(
+        model_path=model_path,
+        confidence=0.16,
+        device="cpu",
+        imgsz=imgsz
+    )
+
+    # 생성자에서 해상도 설정값이 정상적으로 저장되는지 확인한다.
+    assert detector._imgsz == imgsz
+
+
+@pytest.mark.parametrize(
+    "imgsz",
+    [0, -1, -640]
+)
+def test_invalid_imgsz_value(mock_model, model_path, imgsz):
+    """0 이하의 추론 해상도를 거부하는지 검증한다."""
+
+    # 유효하지 않은 이미지 크기는 모델 추론 전에 차단한다.
+    with pytest.raises(ValueError):
+        YoloOBBDetector(
+            model_path=model_path,
+            imgsz=imgsz
+        )
+
+
+@pytest.mark.parametrize(
+    "imgsz",
+    [True, False, 640.5, "640", [], {}]
+)
+def test_invalid_imgsz_type(mock_model, model_path, imgsz):
+    """정수 또는 None이 아닌 해상도 설정값을 거부한다."""
+
+    # 잘못된 자료형이 모델 내부로 전달되는 것을 방지한다.
+    with pytest.raises(TypeError):
+        YoloOBBDetector(
+            model_path=model_path,
+            imgsz=imgsz
+        )
+
+
+@pytest.mark.parametrize("imgsz", [640, 960, 1280])
+def test_predict_with_imgsz(
+    mock_model, model_path, frame, imgsz
+):
+    """지정된 해상도가 모델 추론 함수에 전달되는지 검증한다."""
+
+    # 기존 공통 함수를 재사용하여 정상적인 빈 OBB 결과를 생성한다.
+    # 추론 결과 객체는 존재하지만 탐지된 차량은 없는 상황이다.
+    mock_model.predict.return_value = [
+        make_result([], [], [])
+    ]
+
+    # 실험에 사용할 신뢰도와 추론 해상도를 설정한다.
+    detector = YoloOBBDetector(
+        model_path=model_path,
+        confidence=0.16,
+        device="cpu",
+        imgsz=imgsz
+    )
+
+    # 기존 frame Fixture를 사용하여 모델 추론을 수행한다.
+    detections = detector.detect(frame)
+
+    # 정상적으로 추론했지만 차량이 없는 결과인지 확인한다.
+    assert detections == []
+
+    # 모델 추론 함수에 전달된 키워드 인자를 가져온다.
+    kwargs = mock_model.predict.call_args.kwargs
+
+    # 지정된 해상도와 신뢰도가 정상적으로 전달되었는지 검증한다.
+    assert kwargs["imgsz"] == imgsz
+    assert kwargs["conf"] == 0.16
+
+
+def test_predict_without_imgsz(
+    mock_model, model_path, frame
+):
+    """해상도를 지정하지 않으면 기존 모델 설정을 유지하는지 검증한다."""
+
+    # 기존 공통 함수를 사용하여 정상적인 빈 탐지 결과를 구성한다.
+    mock_model.predict.return_value = [
+        make_result([], [], [])
+    ]
+
+    # imgsz를 지정하지 않아 기존 사용 방식과의 호환성을 검증한다.
+    detector = YoloOBBDetector(
+        model_path=model_path,
+        device="cpu"
+    )
+
+    # 기존 테스트용 영상 프레임으로 추론한다.
+    detections = detector.detect(frame)
+
+    # 정상적인 빈 탐지 결과를 반환하는지 확인한다.
+    assert detections == []
+
+    # 실제 모델 추론 함수에 전달된 인자를 확인한다.
+    kwargs = mock_model.predict.call_args.kwargs
+
+    # 기존 모델 설정을 유지하기 위해 imgsz를 전달하지 않아야 한다.
+    assert "imgsz" not in kwargs
