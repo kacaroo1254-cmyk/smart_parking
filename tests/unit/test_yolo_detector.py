@@ -155,6 +155,7 @@ def test_invalid_confidence_type(
 
 
 @pytest.mark.parametrize("confidence", [
+    0.0,
     -0.1,
     1.1,
     float("nan"),
