@@ -22,7 +22,14 @@ dev = [
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["vision", "vision.*", "config", "config.*"]
+include = [
+    "vision",
+    "vision.*",
+    "config",
+    "config.*",
+    "domain",
+    "domain.*"
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
